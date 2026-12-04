@@ -5,6 +5,7 @@ from inspect import getsource
 from pathlib import Path
 
 import altair as alt
+import numpy as np
 import pandas as pd
 import streamlit as st
 from maidr.widget.streamlit import render_maidr
@@ -40,8 +41,9 @@ def credit_chart(plot):
 
 
 def artwork(pokemon_id, name, size="md"):
+    # Decorative: every image sits next to the Pokémon's name in text.
     return (f'<img class="sprite sprite-{size}" src="{ARTWORK.format(int(pokemon_id))}" '
-            f'alt="{escape(name)}" loading="lazy">')
+            f'alt="" data-name="{escape(name)}" loading="lazy">')
 
 
 def hero():
@@ -68,7 +70,7 @@ def matchup_card(link, ids, tag):
     tone = "up" if link.speed_change > 0 else "down"
     return (
         f'<div class="matchup {tone}"><span class="tag">{tag}</span>'
-        f'<div class="pair">{artwork(ids[link.parent_id], before)}<span class="arrow">➜</span>'
+        f'<div class="pair">{artwork(ids[link.parent_id], before)}<span class="arrow" aria-hidden="true">➜</span>'
         f'{artwork(ids[link.child_id], after)}</div>'
         f'<div class="pair-name">{before} → {after}</div>'
         f'<div class="chips"><span class="chip">{link.weight_change_kg:+g} kg</span>'
@@ -90,7 +92,7 @@ def fighter_card(specimen, tag, tone):
 def ranking(links, ids, title, tone):
     rows = "".join(
         f'<div class="rank-row"><span class="rank-no">{place}</span>'
-        f'{artwork(ids[link.parent_id], link.parent_name.title(), "xs")}<span class="arrow">➜</span>'
+        f'{artwork(ids[link.parent_id], link.parent_name.title(), "xs")}<span class="arrow" aria-hidden="true">➜</span>'
         f'{artwork(ids[link.child_id], link.child_name.title(), "xs")}'
         f'<span class="rank-name">{link.parent_name.title()} → {link.child_name.title()}</span>'
         f'<span class="chip speed">{link.speed_change:+g}</span></div>'
@@ -111,9 +113,9 @@ def quadrant_chart(pairs):
     outcomes = ["Faster", "Same Speed", "Slower"]
     outcome_legend = alt.Legend(title=None, orient="top", symbolSize=90)
     # Shape repeats the color, so the groups do not depend on telling red from green.
-    dots = alt.Chart(data).mark_point(size=60, filled=True, opacity=0.8, stroke=PAPER, strokeWidth=0.6).encode(
+    dots = alt.Chart(data).mark_point(size=60, filled=True, opacity=1, stroke=PAPER, strokeWidth=0.6).encode(
         x=x, y=y,
-        color=alt.Color("outcome:N", scale=alt.Scale(domain=outcomes, range=["#13A36E", "#8A8494", "#D7263D"]),
+        color=alt.Color("outcome:N", scale=alt.Scale(domain=outcomes, range=["#0E7A52", "#6B6576", "#C0182F"]),
                         legend=outcome_legend),
         shape=alt.Shape("outcome:N", scale=alt.Scale(domain=outcomes,
                                                       range=["triangle-up", "circle", "triangle-down"]),
@@ -242,8 +244,16 @@ def show_story(pokemon, pairs):
         st.write("Try it yourself: **Explore → Evolution families**, then click **Vaporeon** in Eevee’s tree.")
     with chart_col:
         st.altair_chart(quadrant_chart(pairs), width="stretch", theme=None)
-        st.caption("Each dot is one evolution. Right of the line = heavier, above = faster. Hover for names.")
+        st.caption("Each mark is one evolution. Right of the line = heavier, above = faster. "
+                   "▲ faster, ● same, ▼ slower. Hover for names.")
         credit_chart(quadrant_chart)
+        with st.expander("Values behind the chart"):
+            weight = np.select([pairs["weight_change_kg"] > 0, pairs["weight_change_kg"] < 0],
+                               ["Heavier", "Lighter"], "Same weight")
+            speed = np.select([pairs["speed_change"] > 0, pairs["speed_change"] < 0], ["Faster", "Slower"], "Same Speed")
+            counts = pd.crosstab(pd.Series(weight, name="Weight"), pd.Series(speed, name="Speed"))
+            st.table(counts.reset_index().rename_axis(columns=None), hide_index=True)
+            st.caption("Every evolution, with names and values, is in the Data tab.")
 
     st.html('<div class="section-break"></div>')
     st.header("Biggest glow-ups and biggest slowdowns")
@@ -324,7 +334,7 @@ def comparison_chart(rows, selected, population, quartiles):
         tooltip=[name, alt.Tooltip("weight_kg:Q", title="Weight (kg)"),
                  alt.Tooltip("band:N", title="Weight band"), alt.Tooltip("speed:Q", title="Base Speed")],
     )
-    cloud = base.mark_circle(color="#657888", size=33, opacity=0.55).properties(data=rows[columns])
+    cloud = base.mark_circle(color="#56677A", size=33, opacity=0.75).properties(data=rows[columns])
     focus = selected.reset_index()[columns].copy()
     focus["name"] = focus["identifier"].str.title()
     names = focus["name"].tolist()
@@ -441,7 +451,7 @@ def show_species(pokemon):
 
     selections = choose_species(rows)
     selected = rows.set_index("identifier").loc[selections]
-    st.html('<div class="duo">' + '<span class="arrow">vs</span>'.join(
+    st.html('<div class="duo">' + '<span class="arrow" aria-hidden="true">vs</span>'.join(
         artwork(specimen.id, identifier.title(), "sm") for identifier, specimen in selected.iterrows()
     ) + "</div>")
     quartiles = rows["speed"].quantile([0.25, 0.5, 0.75]).tolist()
@@ -522,7 +532,7 @@ def show_family(pokemon, pairs):
     with detail_col:
         st.subheader(choices[child_id])
         st.html(f'<div class="duo">{artwork(parent.id, parent.identifier.title())}'
-                f'<span class="arrow">➜</span>{artwork(child.id, child.identifier.title())}</div>')
+                f'<span class="arrow" aria-hidden="true">➜</span>{artwork(child.id, child.identifier.title())}</div>')
         st.metric("Weight · before → after", f"{edge.parent_weight_kg:g} → {edge.child_weight_kg:g} kg",
                   f"{edge.weight_change_kg:+g} kg", delta_arrow="off", delta_color="off", border=True)
         st.metric("Base Speed · before → after", f"{edge.parent_speed:g} → {edge.child_speed:g} points",

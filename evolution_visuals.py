@@ -80,7 +80,7 @@ def family_tree(links, selected_child_id, pokemon):
     tree = alt.Chart(alt.Data(values=nodes)).encode(x=x, y=y)
     branches = alt.Chart(alt.Data(values=paths)).mark_line(interpolate="monotone").encode(
         x=x, y=y, detail="id:N", order="order:Q", color=alt.Color("tint:N", scale=None, legend=None),
-        opacity=alt.condition("datum.on_path", alt.value(1), alt.value(0.48)),
+        opacity=alt.condition("datum.on_path", alt.value(1), alt.value(0.7)),
         strokeWidth=alt.condition("datum.on_path", alt.value(3.4), alt.value(1.6)),
     )
     tips = [alt.Tooltip("name:N", title="Default form"), alt.Tooltip("type:N", title="Primary type"),
@@ -139,10 +139,10 @@ def stat_profile(parent_series, child_series):
     x = coord(alt.X, "x")
     y = coord(alt.Y, "y")
     rings = alt.Chart(alt.Data(values=grid)).mark_line(
-        interpolate="linear-closed", color="#C6D4D2", strokeWidth=1,
+        interpolate="linear-closed", color="#7D928E", strokeWidth=1,
     ).encode(x=x, y=y, detail="ring:N", order="order:Q")
     axis = alt.Chart(alt.Data(values=axes))
-    spokes = axis.mark_rule(color="#D1DCD9").encode(
+    spokes = axis.mark_rule(color="#7D928E").encode(
         x=coord(alt.X, "zero"), y=coord(alt.Y, "zero"), x2="end_x:Q", y2="end_y:Q")
     names = [first, second]
     colors = alt.Scale(domain=names, range=["#006D77", "#A7441A"])

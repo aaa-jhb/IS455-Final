@@ -94,10 +94,10 @@
 
 .stat .num { font-weight: 800; font-size: 2.4rem; line-height: 1; letter-spacing: -0.02em; }
 .stat .lbl { margin-top: 0.4rem; font-size: 0.95rem; opacity: 0.92; }
-.stat.gold  { background: linear-gradient(135deg, #f5a900, #f26b1d); }
-.stat.green { background: linear-gradient(135deg, #13a36e, #0b6e74); }
+.stat.gold  { background: linear-gradient(135deg, #b45309, #c2410c); }
+.stat.green { background: linear-gradient(135deg, #0f7a55, #0b6e74); }
 .stat.blue  { background: linear-gradient(135deg, #3265aa, #4b3db0); }
-.stat.red   { background: linear-gradient(135deg, #e0464e, #a3235e); }
+.stat.red   { background: linear-gradient(135deg, #c42f3a, #a3235e); }
 
 /* ---------- Pokémon matchup cards ---------- */
 .matchups {
@@ -151,8 +151,8 @@
   background: rgba(255, 255, 255, 0.12);
   font-weight: 700;
 }
-.matchup.up .chip.speed   { background: #13a36e; }
-.matchup.down .chip.speed { background: #e0464e; }
+.matchup.up .chip.speed   { background: #0f7a55; }
+.matchup.down .chip.speed { background: #c42f3a; }
 
 .sprite { object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
 .sprite-md { width: 104px; height: 104px; }

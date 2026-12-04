@@ -35,7 +35,7 @@ class PublicAppTests(unittest.TestCase):
             ], quartiles)
         else:
             cloud, highlights = layers
-        self.assertEqual(cloud["mark"], {"type": "circle", "color": "#657888", "size": 33, "opacity": 0.55})
+        self.assertEqual(cloud["mark"], {"type": "circle", "color": "#56677A", "size": 33, "opacity": 0.75})
         self.assertNotIn("color", cloud["encoding"])
         self.assertIn("band", [field["field"] for field in cloud["encoding"]["tooltip"]])
         names = [name.title() for name in selections]
@@ -76,7 +76,10 @@ class PublicAppTests(unittest.TestCase):
         story, _, data, _ = self.app.tabs
         self.assertIn("its immediate evolution", story.markdown[0].value)
         self.assertTrue(any("click **Vaporeon**" in paragraph.value for paragraph in story.markdown))
-        summary = story.table[0].value
+        quadrants = story.table[0].value
+        self.assertEqual(quadrants.set_index("Weight").loc["Heavier", ["Faster", "Same Speed", "Slower"]].tolist(),
+                         [395, 26, 46])
+        summary = story.table[1].value
         self.assertEqual(summary["Species"].tolist(), [284, 246, 317, 178])
         self.assertEqual(summary["Median Speed"].tolist(), [51.5, 65, 76, 65.5])
         self.assertEqual(len(story.get("iframe")), 2)
