@@ -79,7 +79,13 @@ class PublicAppTests(unittest.TestCase):
         summary = story.table[0].value
         self.assertEqual(summary["Species"].tolist(), [284, 246, 317, 178])
         self.assertEqual(summary["Median Speed"].tolist(), [51.5, 65, 76, 65.5])
-        self.assertEqual(len(story.get("iframe")), 1)
+        self.assertEqual(len(story.get("iframe")), 2)
+        type_markup = story.get("iframe")[1].proto.srcdoc
+        type_svg = ElementTree.fromstring(type_markup[type_markup.rindex("<svg "):type_markup.rindex("</svg>") + 6])
+        type_bars = json.loads(type_svg.attrib["maidr"])["subplots"][0][0]["layers"][0]
+        self.assertEqual(type_bars["orientation"], "horz")
+        self.assertEqual(type_bars["data"][-1]["y"], "Electric")
+        self.assertAlmostEqual(type_bars["data"][-1]["x"], 24.957, places=3)
         frame = story.get("iframe")[0].proto
         self.assertEqual(frame.tab_index, 0)
         # MAIDR embeds the actual Matplotlib SVG after its bundled scripts.

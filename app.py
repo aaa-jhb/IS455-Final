@@ -108,11 +108,16 @@ def quadrant_chart(pairs):
     x = alt.X("ratio:Q", title="Weight after ÷ weight before (log scale)",
               scale=alt.Scale(type="log", domain=[0.05, 20000]), axis=alt.Axis(values=[0.1, 1, 10, 100, 1000, 10000], format="~g"))
     y = alt.Y("speed_change:Q", title="Speed change (points)", scale=alt.Scale(domain=[-50, 130]))
-    dots = alt.Chart(data).mark_circle(size=55, opacity=0.75, stroke=PAPER, strokeWidth=0.6).encode(
+    outcomes = ["Faster", "Same Speed", "Slower"]
+    outcome_legend = alt.Legend(title=None, orient="top", symbolSize=90)
+    # Shape repeats the color, so the groups do not depend on telling red from green.
+    dots = alt.Chart(data).mark_point(size=60, filled=True, opacity=0.8, stroke=PAPER, strokeWidth=0.6).encode(
         x=x, y=y,
-        color=alt.Color("outcome:N", scale=alt.Scale(domain=["Faster", "Same Speed", "Slower"],
-                                                      range=["#13A36E", "#8A8494", "#E0464E"]),
-                        legend=alt.Legend(title=None, orient="top")),
+        color=alt.Color("outcome:N", scale=alt.Scale(domain=outcomes, range=["#13A36E", "#8A8494", "#D7263D"]),
+                        legend=outcome_legend),
+        shape=alt.Shape("outcome:N", scale=alt.Scale(domain=outcomes,
+                                                      range=["triangle-up", "circle", "triangle-down"]),
+                        legend=outcome_legend),
         tooltip=[alt.Tooltip("link:N", title="Evolution"),
                  alt.Tooltip("parent_weight_kg:Q", title="Weight before (kg)"),
                  alt.Tooltip("child_weight_kg:Q", title="Weight after (kg)"),
@@ -150,33 +155,39 @@ def type_summary(pokemon, pairs):
 
 
 def type_chart(types):
-    data = types.assign(name=types["type"].str.title(), tint=types["type"].map(TYPE_COLORS))
-    bars = alt.Chart(data).mark_bar(cornerRadiusEnd=5, height=18).encode(
-        x=alt.X("mean_change:Q", title="Average Speed change when evolving (points)"),
-        y=alt.Y("name:N", sort="-x", title=None),
-        color=alt.Color("tint:N", scale=None, legend=None),
-        tooltip=[alt.Tooltip("name:N", title="Type"), alt.Tooltip("mean_change:Q", title="Avg change", format="+.1f"),
-                 alt.Tooltip("links:Q", title="Evolutions")],
-    )
-    labels = bars.mark_text(align="left", dx=4, color=INK, fontSize=11).encode(
-        text=alt.Text("mean_change:Q", format="+.1f"), color=alt.value(INK))
-    return (
-        alt.layer(bars, labels)
-        .properties(height=440, background=PAPER, padding={"left": 10, "top": 10, "right": 16, "bottom": 10},
-                    description="Average Speed change at evolution by the evolved form's primary type.")
-        .configure_axis(labelColor=INK, titleColor=MUTED, gridColor=GRID, domainColor=MUTED, tickColor=GRID,
-                        labelFontSize=12)
-        .configure_view(stroke=None)
-    )
+    ordered = types.sort_values("mean_change")
+    names = ordered["type"].str.title()
+    figure = Figure(figsize=(6.0, 5.6), layout="constrained", facecolor=PAPER)
+    figure.set_layout_engine("constrained", w_pad=0.11, h_pad=0.11)
+    ax = figure.subplots()
+    ax.set_facecolor(PAPER)
+    # Pastel type colors are too light against the page, so a dark outline keeps every bar visible.
+    bars = ax.barh(names, ordered["mean_change"], height=0.68, zorder=2,
+                   color=ordered["type"].map(TYPE_COLORS), edgecolor=INK, linewidth=0.9)
+    ax.bar_label(bars, labels=[f"{change:+.1f}" for change in ordered["mean_change"]], padding=4,
+                 color=INK, fontsize=10, fontweight="bold")
+    ax.set_title("Average Speed change at evolution, by type", loc="center", color=INK,
+                 fontfamily="DejaVu Serif", fontsize=14, pad=10)
+    ax.set_xlabel("Average Speed change (points)", color=MUTED, fontsize=10, labelpad=7)
+    ax.set_ylabel("Evolved form's primary type", color=MUTED, fontsize=10, labelpad=6)
+    ax.set_xlim(0, ordered["mean_change"].max() * 1.15)
+    ax.set_axisbelow(True)
+    ax.xaxis.set_major_locator(MultipleLocator(5))
+    ax.tick_params(axis="both", colors=INK, labelsize=10, length=0, pad=5)
+    ax.grid(axis="x", color=GRID, linewidth=0.7)
+    ax.spines[["top", "right", "bottom"]].set_visible(False)
+    ax.spines["left"].set_color(MUTED)
+    return figure
 
 
 def type_badges(types):
     badges = "".join(
-        f'<span class="type-badge" style="background:{TYPE_COLORS[row.type]}">{row.type.title()} '
-        f'<b>{row.mean_change:+.0f}</b></span>'
+        f'<li class="type-badge" style="background:{TYPE_COLORS[row.type]}" '
+        f'aria-label="{row.type.title()}: average Speed change {row.mean_change:+.1f} points">'
+        f'{row.type.title()} <b>{row.mean_change:+.0f}</b></li>'
         for row in types.itertuples()
     )
-    return f'<div class="type-badges">{badges}</div>'
+    return f'<ul class="type-badges" aria-label="Average Speed change by type, highest first">{badges}</ul>'
 
 
 def story_chart(summary):
@@ -287,9 +298,17 @@ def show_story(pokemon, pairs):
         )
         st.html(type_badges(types))
     with type_chart_col:
-        st.altair_chart(type_chart(types), width="stretch", theme=None)
-        st.caption(f"Types with at least {MIN_TYPE_LINKS} evolutions. Bar color = type.")
+        with st.container(key="type_plot", horizontal_alignment="center"):
+            render_maidr(type_chart(types), use_cdn=False, width=596, height="content", tab_index=0)
+        st.caption(f"Types with at least {MIN_TYPE_LINKS} evolutions. Each bar is labelled with its value. "
+                   "Select the chart and use the arrow keys to hear each bar.")
         credit_chart(type_chart)
+        with st.expander("Values behind the type chart"):
+            st.table(pd.DataFrame({
+                "Primary type": types["type"].str.title(),
+                "Average Speed change": types["mean_change"].round(1),
+                "Evolutions": types["links"],
+            }), hide_index=True)
 
 
 def comparison_chart(rows, selected, population, quartiles):

@@ -178,7 +178,7 @@
 
 /* MAIDR publishes its Matplotlib SVG at a fixed physical size inside an iframe.
    Scale the frame and its logical viewport together on narrow screens. */
-.st-key-story_plot {
+.st-key-story_plot, .st-key-type_plot {
   container: speed-chart / inline-size;
 }
 
@@ -229,7 +229,8 @@
 .sprite-xs { width: 52px; height: 52px; }
 
 /* ---------- Type badges ---------- */
-.type-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.type-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 0 !important; padding: 0 !important; list-style: none; }
+.type-badges li { margin: 0 !important; }
 .type-badge {
   padding: 0.25rem 0.7rem;
   border-radius: 999px;
