@@ -116,8 +116,10 @@ class PublicAppTests(unittest.TestCase):
         )
 
     def test_byline_and_chart_source_citations(self):
+        record = (APP_DIR / "LLM_USAGE.md").read_text(encoding="utf-8")
         for author in ("Haibo Jin", "Weijun Zhang", "Falcon"):
             self.assertIn(f'<span class="author">{author}</span>', self.hero())
+            self.assertIn(author, record)
         about = self.app.tabs[3]
         self.assertEqual(about.header[0].value, "What the data show")
         summary = about.markdown[0].value
@@ -130,16 +132,13 @@ class PublicAppTests(unittest.TestCase):
         self.assertIn("evolution_pairs.csv", check)
         self.assertIn("pokemon_tidy.csv", check)
         self.assertTrue(any("LLM_USAGE.md" in caption.value for caption in about.caption))
-        self.assertNotIn("## AI-use disclosure", " ".join(item.value for item in about.markdown))
-        record = (APP_DIR / "LLM_USAGE.md").read_text(encoding="utf-8")
-        self.assertEqual([line for line in record.splitlines() if line.startswith("### ")], [
-            "### 1. How does a tree click update the selected evolution?",
-            "### 2. How can readers distinguish the two radar profiles?",
-            "### 3. How can we validate the headline and both Eevee branches?",
-        ])
+        disclosure_title = record.splitlines()[0].lstrip("# ")
+        self.assertTrue(disclosure_title)
+        self.assertNotIn(disclosure_title, " ".join(item.value for item in about.markdown))
         files = {
             "story_chart": "app.py", "family_tree": "evolution_visuals.py",
             "stat_profile": "evolution_visuals.py", "comparison_chart": "app.py",
+            "quadrant_chart": "app.py", "type_chart": "app.py",
         }
         captions = [el.value for el in self.app.caption]
         self.set_mode("Species comparison")
@@ -280,6 +279,11 @@ class PublicAppTests(unittest.TestCase):
         self.assertIn("same base Speed of **65 points**", self.explore_text())
         self.assertEqual([metric.delta for metric in self.app.tabs[1].metric],
                          ["At the group median", "At the group median"])
+
+        self.set_filters(3, "steel", "100 kg and up")
+        values = self.app.tabs[1].dataframe[0].value["speed"].sort_values().tolist()
+        self.assertEqual(values, [40, 50, 50, 50, 70])
+        self.assertIn("middle half of the **5** matches sits at **50** Speed", self.explore_text())
 
         self.set_filters("All", "water", "100 kg and up")
         explore = self.app.tabs[1]

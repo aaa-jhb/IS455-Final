@@ -275,7 +275,7 @@ def show_story(pokemon, pairs):
         st.header(f"Across species, the {fastest_band} group leads")
         st.write(
             f"Across all {len(pokemon):,} species, median Speed climbs from **{medians.iloc[0]:g}** "
-            f"to **{medians.max():g}**, then drops to **{medians.iloc[-1]:g}** past 100 kg."
+            f"to **{medians.max():g}**, then drops to **{medians.iloc[-1]:g}** at 100 kg and up."
         )
         heavy = pokemon.loc[pokemon["band"] == BANDS[-1]]
         slow = heavy.loc[heavy["speed"].idxmin()]
@@ -283,7 +283,7 @@ def show_story(pokemon, pairs):
         low, high = heavy["speed"].quantile([0.25, 0.75])
         st.subheader(f"Two heavyweights, {fast.speed - slow.speed:g} Speed points apart")
         st.write(
-            f"Among the {len(heavy)} species over 100 kg, the middle half sits between **{low:g} and {high:g}** "
+            f"Among the {len(heavy)} species weighing at least 100 kg, the middle half sits between **{low:g} and {high:g}** "
             "Speed. Weight alone doesn’t decide it."
         )
         st.html(f'<div class="matchups">{fighter_card(slow, "Slowest", "down")}'
@@ -473,7 +473,7 @@ def show_species(pokemon):
                 delta_arrow="off", delta_color="off", border=True,
             )
         if low == high:
-            st.write(f"All **{len(rows):,}** matches share the median Speed of **{median:g}**.")
+            st.write(f"The middle half of the **{len(rows):,}** matches sits at **{median:g}** Speed.")
         else:
             st.write(
                 f"**{len(rows):,}** matches. Middle half: **{low:g} and {high:g}** Speed (shaded). "
