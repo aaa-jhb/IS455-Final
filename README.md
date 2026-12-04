@@ -1,25 +1,42 @@
 # When Pokémon evolve and get heavier, do they slow down?
 
-By Haibo Jin, Weijun Zhang, and Falcon.
+By **Haibo Jin, Weijun Zhang, and Falcon** · IS 455 Final Project
 
-Of 467 direct evolutions that gain weight, 395 also gain base Speed. Open **Explore** and select a branch of Eevee’s family tree to compare the two species’ weight, Speed and five other base stats. The Findings chart compares Speed across 1,025 species. The Data tab includes both complete CSV tables and the PokéAPI license.
+**Live app:** https://is455-final-2cywi8gs7pxkrq6rrzr8wb.streamlit.app/
 
-Each chart links to its PokéAPI data and the Python function that draws it. The **About** tab explains how the headline was checked against the parent and child measurements. The project repository holds the complete [AI-use disclosure](LLM_USAGE.md).
+Mostly, no. Of the 467 direct evolutions that gain weight, 395 (84.6%) also gain base Speed. The app lets you explore every evolution family, compare any two species and download the data behind each chart.
 
-## Run locally
+## What's in this repository
 
-If you received `Part3_Streamlit.zip`, extract it and open a terminal in the folder containing `app.py`. From this directory with Python 3.12, run the following commands. The local app opens on the loopback address printed in your terminal.
+| Path | Contents |
+|---|---|
+| `app.py`, `evolution_visuals.py`, `style.css` | Part 3: the Streamlit app |
+| `data/` | Species and evolution tables exported in Part 1, plus the PokéAPI license |
+| `test_app.py` | Automated tests for the app |
+| `part2/` | Part 2: the Jupyter dashboard notebook and its data |
+| `LLM_USAGE.md` | AI-use disclosure |
+
+## Run the app locally
+
+Requires Python 3.12.
 
 ```sh
+git clone https://github.com/aaa-jhb/IS455-Final.git
+cd IS455-Final
 python -m pip install -r requirements.txt
-python -m streamlit run app.py --server.address 127.0.0.1
+streamlit run app.py
 ```
 
-Run `python test_app.py` to check the bundled data, chart interactions, chart-source links and return navigation.
+Run the tests with `python test_app.py`.
 
-## Walk through the app
+## Open the Part 2 notebook
 
-1. In **Findings**, ask whether an evolution that gains weight usually loses Speed. Of the 467 direct evolutions that gain weight, 395 also gain Speed (84.6%). The four bars below compare different species grouped by weight.
-2. In **Explore → Evolution families**, select **Eevee → Jolteon** and then **Eevee → Vaporeon**. Eevee starts at 55 Speed. Jolteon reaches 130 and Vaporeon reaches 65. Use the tree or the **Direct evolution** selector, then check the values in the six-stat table.
-3. Change **Evolution family** to **Onix**. Steelix gains 190 kg and loses 40 Speed points. Switch to **Species comparison** to compare two unrelated species: Electrode and Runerigus each weigh 66.6 kg, with Speed values of 150 and 30.
-4. In **Data**, download the species and direct-evolution tables to check the counts. In **About**, check the 395 of 467 result, the Eevee → Jolteon example and the scope of the comparison.
+```sh
+cd part2
+python -m pip install pandas matplotlib==3.11.2 maidr==1.29.0 "bqplot<0.14" "ipywidgets<9" "jupyterlab<5"
+jupyter lab FP2_dashboard.ipynb
+```
+
+## Data
+
+All values come from [PokéAPI](https://github.com/PokeAPI/pokeapi) (BSD 3-Clause). Pokémon names and artwork are trademarks of Nintendo.
