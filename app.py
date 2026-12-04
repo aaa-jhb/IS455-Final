@@ -1,5 +1,6 @@
 """Streamlit article on Pokémon weight and base Speed across direct evolutions."""
 
+from html import escape
 from inspect import getsource
 from pathlib import Path
 
@@ -13,12 +14,14 @@ from matplotlib.ticker import MultipleLocator
 from evolution_visuals import family_tree, stat_profile
 
 
+AUTHORS = ("Haibo Jin", "Weijun Zhang", "Falcon")
 PROJECT_TEAM = "Haibo Jin, Weijun Zhang, and Falcon"
 APP_DIR = Path(__file__).resolve().parent
 DATA_FILE = APP_DIR / "data" / "pokemon_tidy.csv"
 EVOLUTION_FILE = APP_DIR / "data" / "evolution_pairs.csv"
 LICENSE_FILE = APP_DIR / "data" / "LICENSE-PokeAPI.md"
 SNAPSHOT = "https://github.com/PokeAPI/pokeapi/tree/de6760be38b60a3024f1d9054330ff265f0dc619/data/v2/csv"
+ARTWORK = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{}.png"
 BANDS = ("Under 10 kg", "10 to under 30 kg", "30 to under 100 kg", "100 kg and up")
 BAND_LABELS = ("<10", "10–<30", "30–<100", "100+")
 BREAKS = (0, 10, 30, 100, float("inf"))
@@ -33,6 +36,54 @@ GRID = "#DAD1C5"
 def credit_chart(plot):
     link = f"[View chart code](?chart_source={plot.__name__})"
     st.caption(f"Project figure · [PokéAPI data]({SNAPSHOT}) · {link}")
+
+
+def artwork(pokemon_id, name, size="md"):
+    return (f'<img class="sprite sprite-{size}" src="{ARTWORK.format(int(pokemon_id))}" '
+            f'alt="{escape(name)}" loading="lazy">')
+
+
+def hero():
+    authors = "".join(f'<span class="author">{escape(name)}</span>' for name in AUTHORS)
+    return f"""
+<header class="hero">
+  <div class="hero-kicker">IS 455 Final Project · PokéAPI data</div>
+  <h1 class="hero-title">When Pokémon evolve and get heavier, do they slow down?</h1>
+  <p class="hero-sub">We compared every Pokémon with the species it evolves into. Mostly, they get faster.</p>
+  <div class="hero-team"><span class="team-label">By</span>{authors}</div>
+</header>"""
+
+
+def stat_row(items):
+    cards = "".join(
+        f'<div class="stat {tone}"><div class="num">{number}</div><div class="lbl">{label}</div></div>'
+        for number, label, tone in items
+    )
+    return f'<div class="stats">{cards}</div>'
+
+
+def matchup_card(link, ids, tag):
+    before, after = link.parent_name.title(), link.child_name.title()
+    tone = "up" if link.speed_change > 0 else "down"
+    return (
+        f'<div class="matchup {tone}"><span class="tag">{tag}</span>'
+        f'<div class="pair">{artwork(ids[link.parent_id], before)}<span class="arrow">➜</span>'
+        f'{artwork(ids[link.child_id], after)}</div>'
+        f'<div class="pair-name">{before} → {after}</div>'
+        f'<div class="chips"><span class="chip">{link.weight_change_kg:+g} kg</span>'
+        f'<span class="chip speed">{link.speed_change:+g} Speed</span></div></div>'
+    )
+
+
+def fighter_card(specimen, tag, tone):
+    name = specimen.identifier.title()
+    return (
+        f'<div class="matchup {tone}"><span class="tag">{tag}</span>'
+        f'<div class="pair">{artwork(specimen.id, name)}</div>'
+        f'<div class="pair-name">{name}</div>'
+        f'<div class="big-speed">{specimen.speed:g}<small> Speed</small></div>'
+        f'<div class="chips"><span class="chip">{specimen.weight_kg:g} kg</span></div></div>'
+    )
 
 
 def story_chart(summary):
@@ -65,26 +116,24 @@ def show_story(pokemon, pairs):
     faster = (heavier["speed_change"] > 0).sum()
     equal = (heavier["speed_change"] == 0).sum()
     slower = (heavier["speed_change"] < 0).sum()
+    st.html(stat_row([
+        (f"{faster / len(heavier):.1%}", "of evolutions that gain weight also gain Speed", "gold"),
+        (f"{faster:,}", "heavier and faster", "green"),
+        (f"{equal:,}", "heavier, same Speed", "blue"),
+        (f"{slower:,}", "heavier and slower", "red"),
+    ]))
     st.header(f"{faster / len(heavier):.1%} of weight-gaining evolutions also gain Speed")
     st.write(
-        "Eevee can evolve into several different species. If you follow one branch of its family tree, "
-        "does the heavier species usually move more slowly? We asked that question across every family "
-        "in the data, comparing each Pokémon with its immediate evolution."
+        f"We paired each Pokémon with its immediate evolution. In **{len(heavier):,} of {len(pairs):,}** "
+        f"pairs the evolved form is heavier. **{faster:,}** of those get faster, **{equal:,}** stay the same "
+        f"and only **{slower:,}** slow down."
     )
-    st.write(
-        f"In **{len(heavier):,} of {len(pairs):,}** direct links, the evolved species is heavier. "
-        f"Among those {len(heavier):,} links, the evolved species is faster in **{faster:,}**, "
-        f"keeps the same base Speed in **{equal:,}** and is slower in **{slower:,}**. "
-        "Base Speed is a game stat that helps determine turn order in battle."
-    )
+    ids = pokemon.set_index("species_id")["id"]
+    jolteon = pairs.loc[pairs["child_name"] == "jolteon"].iloc[0]
     steelix = pairs.loc[pairs["child_name"] == "steelix"].iloc[0]
-    st.write(
-        f"**{steelix.parent_name.title()} → {steelix.child_name.title()}** goes the other way. "
-        f"Weight rises from **{steelix.parent_weight_kg:g} to {steelix.child_weight_kg:g} kg**, while base Speed "
-        f"falls from **{steelix.parent_speed:g} to {steelix.child_speed:g} points**. "
-        "To try it, open **Explore → Evolution families** and click **Vaporeon** in Eevee’s tree. "
-        "The numbers below the tree update to show how that branch changes."
-    )
+    st.html(f'<div class="matchups">{matchup_card(jolteon, ids, "The usual story")}'
+            f'{matchup_card(steelix, ids, "The exception")}</div>')
+    st.write("Try it yourself: **Explore → Evolution families**, then click **Vaporeon** in Eevee’s tree.")
 
     summary = pokemon.groupby("band", observed=False)["speed"].agg(["size", "median", "min", "max"])
     summary.columns = ["Species", "Median Speed", "Minimum Speed", "Maximum Speed"]
@@ -94,20 +143,13 @@ def show_story(pokemon, pairs):
 
     st.header(f"Across species, the {fastest_band} group leads")
     st.write(
-        f"Grouping all {len(pokemon):,} species by weight asks a different question. "
-        f"The lightest group has a median base Speed of **{medians.iloc[0]:g}** "
-        f"points. The median rises to **{medians.max():g}** in the {fastest_band} group, then falls to "
-        f"**{medians.iloc[-1]:g}** among species weighing 100 kg or more."
+        f"Across all {len(pokemon):,} species, median Speed climbs from **{medians.iloc[0]:g}** "
+        f"to **{medians.max():g}**, then drops to **{medians.iloc[-1]:g}** past 100 kg."
     )
     with st.container(key="story_plot", horizontal_alignment="center"):
         render_maidr(story_chart(summary), use_cdn=False, width=596, height="content", tab_index=0)
-    st.caption(
-        "The median is the middle of a group’s ordered scores, "
-        "halfway between the middle two when the count is even. Each color marks one weight band; "
-        "the bar’s height and printed value show its Speed."
-    )
     credit_chart(story_chart)
-    with st.expander("Read the values behind the chart"):
+    with st.expander("Values behind the chart"):
         st.table(summary.reset_index().style.hide(axis="index").format({"Median Speed": "{:g}"}))
 
     heavy = pokemon.loc[pokemon["band"] == BANDS[-1]]
@@ -116,17 +158,11 @@ def show_story(pokemon, pairs):
     st.header(f"Two heavyweights, {fast.speed - slow.speed:g} Speed points apart")
     low, high = heavy["speed"].quantile([0.25, 0.75])
     st.write(
-        f"Among the {len(heavy)} species weighing at least 100 kg, the middle half has a base Speed "
-        f"between **{low:g} and {high:g}** points. These two species sit at opposite ends of the full range."
+        f"Among the {len(heavy)} species over 100 kg, the middle half sits between **{low:g} and {high:g}** "
+        "Speed. Weight alone doesn’t decide it."
     )
-    slow_col, fast_col = st.columns(2)
-    for column, specimen in ((slow_col, slow), (fast_col, fast)):
-        column.metric(f"{specimen.identifier.title()} · {specimen.weight_kg:g} kg",
-                      f"{specimen.speed:g} Speed", border=True)
-    st.caption(
-        "The pattern describes the species in these games. Changing the weight cutoffs or the mix of species "
-        "can change the medians."
-    )
+    st.html(f'<div class="matchups">{fighter_card(slow, "Slowest", "down")}'
+            f'{fighter_card(fast, "Fastest", "up")}</div>')
 
 
 def comparison_chart(rows, selected, population, quartiles):
@@ -181,7 +217,7 @@ def comparison_chart(rows, selected, population, quartiles):
     return (
         alt.layer(*layers, highlighted)
         .properties(
-            height=395, background=PAPER, padding=10,
+            height=395, background=PAPER, padding={"left": 10, "top": 10, "right": 10, "bottom": 10},
             description="Scatterplot of the weight and base Speed of the matching Pokémon species.",
         )
         .configure_axis(labelColor=INK, titleColor=MUTED, gridColor=GRID, domainColor=MUTED,
@@ -239,7 +275,7 @@ def describe_pair(first, second):
 
 def show_species(pokemon):
     st.header("Compare two species")
-    st.write("Choose a pair and see how their base Speeds compare with the species that match your filters.")
+    st.write("Pick any two Pokémon and see where they land.")
     gen_col, type_col, band_col = st.columns(3)
     generation = gen_col.selectbox("Generation of introduction", ["All", *sorted(pokemon["generation"].unique())],
                                    key="generation_filter", persist_state="page")
@@ -259,6 +295,9 @@ def show_species(pokemon):
 
     selections = choose_species(rows)
     selected = rows.set_index("identifier").loc[selections]
+    st.html('<div class="duo">' + '<span class="arrow">vs</span>'.join(
+        artwork(specimen.id, identifier.title(), "sm") for identifier, specimen in selected.iterrows()
+    ) + "</div>")
     quartiles = rows["speed"].quantile([0.25, 0.5, 0.75]).tolist()
     low, median, high = quartiles
     if len(rows) == 1:
@@ -278,28 +317,21 @@ def show_species(pokemon):
                 delta_arrow="off", delta_color="off", border=True,
             )
         if low == high:
-            st.write(
-                f"Among the **{len(rows):,}** matching species, the middle half all have a base Speed of "
-                f"**{median:g}**. The median line marks that value."
-            )
+            st.write(f"All **{len(rows):,}** matches share the median Speed of **{median:g}**.")
         else:
             st.write(
-                f"Among the **{len(rows):,}** matching species, the middle half falls between "
-                f"**{low:g} and {high:g}** Speed points (shaded band). The dashed line marks their "
-                f"median of **{median:g}**."
+                f"**{len(rows):,}** matches. Middle half: **{low:g} and {high:g}** Speed (shaded). "
+                f"Median: **{median:g}** (dashed)."
             )
     st.altair_chart(comparison_chart(rows, selected, pokemon, quartiles), width="stretch", theme=None)
-    symbols = f"The teal diamond marks {selections[0].title()}"
+    symbols = f"Teal diamond: {selections[0].title()}"
     if len(selections) == 2:
-        symbols += f" and the orange triangle marks {selections[1].title()}"
+        symbols += f". Orange triangle: {selections[1].title()}"
         if selected["weight_kg"].nunique() == 1 and selected["speed"].nunique() == 1:
             symbols += ". Both symbols share the same position"
-    st.caption(
-        f"{symbols}. Each blue-grey dot is one matching species. Equal distances along the weight axis "
-        "represent equal ratios. Species with the same weight and Speed can overlap."
-    )
+    st.caption(f"{symbols}. Grey dots are the other matches.")
     credit_chart(comparison_chart)
-    with st.expander("Read matching species as a table"):
+    with st.expander("Matching species as a table"):
         view = rows.sort_values(["speed", "identifier"], ascending=[False, True])
         st.dataframe(view[["identifier", "generation", "type_1", "weight_kg", "speed"]], hide_index=True,
                      column_config={"identifier": "Species", "generation": "Generation", "type_1": "Primary type",
@@ -308,7 +340,7 @@ def show_species(pokemon):
 
 def show_family(pokemon, pairs):
     st.header("Follow an evolution family")
-    st.write("Pick a family, then click an evolved species in its tree or choose a direct evolution below.")
+    st.write("Pick a family, then click a Pokémon in the tree.")
     roots = pairs.loc[~pairs["parent_id"].isin(pairs["child_id"]), ["parent_name", "chain_id"]].drop_duplicates()
     chains = roots.set_index("parent_name")["chain_id"]
     families = sorted(chains.index)
@@ -335,32 +367,25 @@ def show_family(pokemon, pairs):
 
     st.altair_chart(family_tree(links, child_id, pokemon), width="stretch", theme=None,
                     key=chart_key, on_select=select_tree_edge, selection_mode="edge_pick")
-    st.caption(
-        "Each line connects two adjacent stages. Branches from the same species are separate options. "
-        "The number beside each evolved species is its Speed change from the preceding stage. "
-        "A branch takes its color from the evolved species’ primary type. Hover over a node for its type, "
-        "weight and Speed. The highlighted route ends at the ring around the selected species."
-    )
+    st.caption("Numbers show the Speed change at each step. Colors follow primary type. Hover for details.")
     credit_chart(family_tree)
     edge = by_child.loc[child_id]
+    specimens = pokemon.set_index("species_id")
+    parent, child = specimens.loc[edge.parent_id], specimens.loc[child_id]
     st.subheader(choices[child_id])
+    st.html(f'<div class="duo">{artwork(parent.id, parent.identifier.title(), "sm")}'
+            f'<span class="arrow">➜</span>{artwork(child.id, child.identifier.title(), "sm")}</div>')
     weight_col, speed_col = st.columns(2)
     weight_col.metric("Weight · before → after", f"{edge.parent_weight_kg:g} → {edge.child_weight_kg:g} kg",
                       f"{edge.weight_change_kg:+g} kg", delta_arrow="off", delta_color="off", border=True)
     speed_col.metric("Base Speed · before → after", f"{edge.parent_speed:g} → {edge.child_speed:g} points",
                      f"{edge.speed_change:+g} points", delta_arrow="off", delta_color="off", border=True)
-    st.subheader("How the six base stats change")
-    specimens = pokemon.set_index("species_id")
-    parent, child = specimens.loc[edge.parent_id], specimens.loc[child_id]
+    st.subheader("All six base stats")
     with st.container(horizontal_alignment="center"):
         st.altair_chart(stat_profile(parent, child), width="content", theme=None)
-    st.caption(
-        "Read each spoke outward in steps of 50 points. The earlier species has a dashed teal line "
-        "with diamond markers. The evolved species has a solid orange line with triangle markers. "
-        "The two numbers beside each spoke give their scores in that order."
-    )
+    st.caption("Before: dashed teal line. After: solid orange line. Rings every 50 points.")
     credit_chart(stat_profile)
-    with st.expander("Read the six base stats as a table"):
+    with st.expander("Six base stats as a table"):
         fields = ["hp", "attack", "defense", "special-attack", "special-defense", "speed"]
         stats = pd.DataFrame({
             "Base stat": ["HP", "Attack", "Defense", "Special Attack", "Special Defense", "Speed"],
@@ -369,7 +394,7 @@ def show_family(pokemon, pairs):
             "Change (points)": (child[fields] - parent[fields]).to_list(),
         })
         st.table(stats, hide_index=True)
-    with st.expander("Read every direct link in this family"):
+    with st.expander("Every direct link in this family"):
         family_table = pd.DataFrame({
             "Direct evolution": choices.values(),
             "Before (kg)": links["parent_weight_kg"], "After (kg)": links["child_weight_kg"],
@@ -392,39 +417,28 @@ def show_explore(pokemon, pairs):
 
 def show_data(pokemon, pairs):
     st.header("The species table")
-    st.write(
-        f"The CSV contains {len(pokemon):,} species in National Pokédex order. "
-        "Explore filters apply only to the Explore tab."
-    )
+    st.write(f"{len(pokemon):,} species in National Pokédex order.")
     st.dataframe(pokemon.drop(columns="band"), hide_index=True)
     st.download_button("Download all species (CSV)", DATA_FILE.read_bytes(), file_name=DATA_FILE.name,
                        mime="text/csv", type="primary")
     st.download_button(
         "Download the PokéAPI license", LICENSE_FILE.read_bytes(), file_name=LICENSE_FILE.name, mime="text/markdown"
     )
-    st.markdown("""
-**Reading the columns**
-
-- `species_id` identifies the species. `id` and `identifier` are the PokéAPI ID and name for its default form.
-- `generation` is the numbered generation in which the species appeared. `type_1` and `type_2` are its primary and secondary types. A blank `type_2` means it has one type.
-- `hp`, `attack`, `defense`, `special-attack`, `special-defense` and `speed` are base stat points. `total` adds the six stats.
-- `height_m` is height in metres. `weight_kg` is weight in kilograms.
+    with st.expander("What the columns mean"):
+        st.markdown("""
+- `species_id`, `id`, `identifier`: species ID, plus the PokéAPI ID and name of its default form
+- `generation`: the generation that introduced it
+- `type_1`, `type_2`: primary and secondary type (blank = single type)
+- `hp` … `speed`: base stats; `total` is their sum
+- `height_m`, `weight_kg`: height in metres, weight in kilograms
 """)
     st.header("The direct evolution table")
-    st.write(
-        f"Each of the **{len(pairs):,} rows** connects an earlier species to its immediate evolution. "
-        f"The table covers **{pairs['chain_id'].nunique():,} families** with at least one link. "
-        "Parents appear once per branch. Expand the table to inspect every link."
-    )
+    st.write(f"**{len(pairs):,}** parent → child links across **{pairs['chain_id'].nunique():,}** families.")
     with st.expander("View all direct evolutions"):
         st.dataframe(pairs, hide_index=True)
     st.download_button("Download direct evolutions (CSV)", EVOLUTION_FILE.read_bytes(),
                        file_name=EVOLUTION_FILE.name, mime="text/csv")
-    st.write(
-        "`chain_id` identifies the family. `parent_id` and `child_id` match `species_id` in the species table. "
-        "Each endpoint has a name, generation of introduction, weight in kg and base Speed in points. "
-        "`weight_change_kg` and `speed_change` are the child’s value minus the parent’s."
-    )
+    st.caption("`weight_change_kg` and `speed_change` = child minus parent. IDs match `species_id`.")
 
 
 def show_about(pokemon, pairs):
@@ -433,38 +447,31 @@ def show_about(pokemon, pairs):
     st.header("What the data show")
     st.write(
         f"Of **{len(heavier)}** direct evolutions that gain weight, **{faster}** also gain base Speed "
-        f"(**{faster / len(heavier):.1%}**). Each branch counts once. These game statistics describe "
-        "default forms. Regional forms can have different stats, and weight alone cannot predict Speed."
+        f"(**{faster / len(heavier):.1%}**). Each branch counts once. Stats are for default forms only."
     )
     st.subheader("How we checked")
     stats = pokemon.set_index("identifier")["speed"]
     before, after = stats.loc["eevee"], stats.loc["jolteon"]
     st.write(
-        "We counted the links again from the parent and child measurements in `evolution_pairs.csv`. "
-        f"For a spot check, `pokemon_tidy.csv` gives Eevee **{before:g}** Speed and Jolteon **{after:g}** "
-        f"(**{after - before:+g}**). In Explore, select Eevee → Jolteon to see those same values, or "
-        "download both CSVs from Data."
+        "We recounted every link from `evolution_pairs.csv`. Spot check from `pokemon_tidy.csv`: "
+        f"Eevee **{before:g}** Speed and Jolteon **{after:g}** (**{after - before:+g}**)."
     )
-    st.subheader("Where the measurements come from")
+    st.subheader("Sources")
     st.markdown(
-        "PokéAPI supplies the game values and identifies each species’ immediate predecessor. "
-        "The charts use Part 1’s exports. [Live PokéAPI CSV directory]"
-        "(https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv) · "
-        f"[Source snapshot for the bundled exports]({SNAPSHOT}) · "
-        "[PokéAPI field definitions](https://pokeapi.co/docs/v2#pokemon)"
+        "[PokéAPI CSV directory](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv) · "
+        f"[Snapshot used here]({SNAPSHOT}) · "
+        "[Field definitions](https://pokeapi.co/docs/v2#pokemon) · "
+        "[Artwork](https://github.com/PokeAPI/sprites)"
     )
     st.caption(
-        "PokéAPI, © 2013–2023 Paul Hallett and PokéAPI contributors, BSD 3-Clause. Pokémon and Pokémon "
-        "character names are trademarks of Nintendo. The Data tab includes the license. The project’s "
-        "AI-use disclosure is in the repository file LLM_USAGE.md."
+        "PokéAPI, © 2013–2023 Paul Hallett and PokéAPI contributors, BSD 3-Clause. Pokémon names and artwork "
+        "are trademarks of Nintendo. AI-use disclosure: LLM_USAGE.md in the repository."
     )
 
 
-st.set_page_config(page_title="Do heavier evolutions slow down?", layout="centered")
+st.set_page_config(page_title="Do heavier evolutions slow down?", page_icon="⚡", layout="centered")
 st.html(APP_DIR / "style.css")
-with st.container(key="project_heading"):
-    st.title("When Pokémon evolve and get heavier, do they slow down?")
-    st.caption(f"By {PROJECT_TEAM}")
+st.html(hero())
 
 chart_source = st.query_params.get("chart_source")
 if chart_source:

@@ -1,9 +1,9 @@
 [theme]
 base = "light"
 font = "Source Sans 3, sans-serif"
-headingFont = "Georgia, serif"
+headingFont = "Source Sans 3, sans-serif"
 headingFontSizes = ["3.3rem", "1.9rem", "1.45rem"]
-headingFontWeights = [600, 600, 600]
+headingFontWeights = [800, 750, 700]
 baseRadius = "0.45rem"
 buttonRadius = "0.4rem"
 showWidgetBorder = true

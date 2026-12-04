@@ -108,7 +108,7 @@ def family_tree(links, selected_child_id, pokemon):
                       subtitle="Base Speed change at each step (points)", anchor="start", color=LIGHT,
                       subtitleColor="#C7D5DB", font="Georgia", fontSize=16, offset=8)
     return (alt.layer(branches, halo, ring, dots, labels, changes, label_targets, nodes_hit).add_params(pick)
-            .properties(height=max(155, 43 * len(leaves) + 72), background=NIGHT, padding=14, title=title,
+            .properties(height=max(155, 43 * len(leaves) + 72), background=NIGHT, padding={"left": 14, "top": 14, "right": 14, "bottom": 14}, title=title,
                         description="Direct evolution paths. Each line joins a parent to its immediate child. "
                                     "Node colors indicate primary type. The outlined child is selected.")
             .configure_view(stroke=None))
@@ -161,7 +161,7 @@ def stat_profile(parent_series, child_series):
     labels = axis.mark_text(dy=-5, color="#243F49", fontSize=11, fontWeight="bold").encode(x=x, y=y, text="stat:N")
     numbers = axis.mark_text(dy=9, color="#49616A", fontSize=10).encode(x=x, y=y, text="scores:N")
     return (alt.layer(rings, spokes, area, points, labels, numbers)
-            .properties(height=296, width=300, padding=8, background="#F8FAF5",
+            .properties(height=296, width=300, padding={"left": 8, "top": 8, "right": 8, "bottom": 8}, background="#F8FAF5",
                         description=f"Six base stats for {first} and {second}. Each concentric ring is 50 points. "
                                     f"The outer ring is {limit} points. Labels show parent followed by child.")
             .configure_legend(labelColor="#243F49", labelFontSize=11, labelLimit=240)

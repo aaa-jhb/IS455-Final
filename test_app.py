@@ -54,6 +54,9 @@ class PublicAppTests(unittest.TestCase):
             self.assertIn(specimen["name"], specimen["description"])
             self.assertIn(f"base Speed {specimen['speed']:g} points", specimen["description"])
 
+    def hero(self):
+        return next(e.proto.body for e in self.app.get("html") if 'class="hero"' in e.proto.body)
+
     def explore_text(self):
         return " ".join(item.value for item in self.app.tabs[1].markdown)
 
@@ -69,7 +72,7 @@ class PublicAppTests(unittest.TestCase):
 
     def test_story_and_full_dataset(self):
         self.assertEqual([tab.label for tab in self.app.tabs], ["The Story", "Explore", "Data", "About"])
-        self.assertEqual(self.app.title[0].value, "When Pokémon evolve and get heavier, do they slow down?")
+        self.assertIn("When Pokémon evolve and get heavier, do they slow down?", self.hero())
         story, _, data, _ = self.app.tabs
         self.assertIn("its immediate evolution", story.markdown[0].value)
         self.assertTrue(any("click **Vaporeon**" in paragraph.value for paragraph in story.markdown))
@@ -104,7 +107,8 @@ class PublicAppTests(unittest.TestCase):
         )
 
     def test_byline_and_chart_source_citations(self):
-        self.assertEqual(self.app.caption[0].value, "By Haibo Jin, Weijun Zhang, and Falcon")
+        for author in ("Haibo Jin", "Weijun Zhang", "Falcon"):
+            self.assertIn(f'<span class="author">{author}</span>', self.hero())
         about = self.app.tabs[3]
         self.assertEqual(about.header[0].value, "What the data show")
         summary = about.markdown[0].value
