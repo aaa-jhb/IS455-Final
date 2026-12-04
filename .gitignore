@@ -1,0 +1,5 @@
+# secrets never go in a public repo (this app doesn't need any)
+.streamlit/secrets.toml
+__pycache__/
+.venv/
+.DS_Store

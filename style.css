@@ -1,0 +1,45 @@
+.st-key-project_heading {
+  border-block-start: 4px solid currentColor;
+  padding-block-start: 0.6rem;
+}
+
+.st-key-project_heading h1 {
+  font-size: clamp(2.1rem, 6vw, 3.3rem);
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+}
+
+.st-key-project_tabs [role="tablist"] {
+  column-gap: clamp(0.7rem, 4vw, 2rem);
+}
+
+.st-key-project_tabs [role="tab"][aria-selected="true"] p {
+  font-weight: 700;
+}
+
+.st-key-project_tabs h2, .st-key-project_tabs h3 {
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+}
+
+/* MAIDR publishes its Matplotlib SVG at a fixed physical size inside an iframe.
+   Scale the frame and its logical viewport together on narrow screens. */
+.st-key-story_plot {
+  container: speed-chart / inline-size;
+}
+
+@container speed-chart (max-width: 595px) {
+  .stIFrame { zoom: 0.85; width: 117.647%; }
+}
+
+@container speed-chart (max-width: 505px) {
+  .stIFrame { zoom: 0.7; width: 142.857%; }
+}
+
+@container speed-chart (max-width: 416px) {
+  .stIFrame { zoom: 0.59; width: 169.492%; }
+}
+
+@container speed-chart (max-width: 350px) {
+  .stIFrame { zoom: 0.48; width: 208.333%; }
+}
