@@ -1,7 +1,7 @@
 [theme]
 base = "light"
-font = "Source Sans 3, sans-serif"
-headingFont = "Source Sans 3, sans-serif"
+font = "sans-serif"
+headingFont = "sans-serif"
 headingFontSizes = ["3.3rem", "1.9rem", "1.45rem"]
 headingFontWeights = [800, 750, 700]
 baseRadius = "0.45rem"

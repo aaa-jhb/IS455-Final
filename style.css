@@ -25,7 +25,7 @@
 }
 
 .hero .hero-kicker {
-  font: 800 0.8rem/1 "Source Sans 3", sans-serif;
+  font-weight: 800; font-size: 0.8rem; line-height: 1;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #ffcb05;
@@ -37,7 +37,7 @@
   margin: 0.7rem 0 0.6rem;
   padding: 0;
   color: #fff;
-  font: 800 clamp(2rem, 6vw, 3.1rem)/1.06 "Source Sans 3", sans-serif;
+  font-weight: 800; font-size: clamp(2rem, 6vw, 3.1rem); line-height: 1.06;
   letter-spacing: -0.03em;
 }
 
@@ -92,7 +92,7 @@
   color: #fff;
 }
 
-.stat .num { font: 800 2.4rem/1 "Source Sans 3", sans-serif; letter-spacing: -0.02em; }
+.stat .num { font-weight: 800; font-size: 2.4rem; line-height: 1; letter-spacing: -0.02em; }
 .stat .lbl { margin-top: 0.4rem; font-size: 0.95rem; opacity: 0.92; }
 .stat.gold  { background: linear-gradient(135deg, #f5a900, #f26b1d); }
 .stat.green { background: linear-gradient(135deg, #13a36e, #0b6e74); }
@@ -141,7 +141,7 @@
 
 .arrow { font-size: 1.5rem; font-weight: 800; opacity: 0.7; }
 .pair-name { font-size: 1.2rem; font-weight: 800; }
-.big-speed { font: 800 2.2rem/1.1 "Source Sans 3", sans-serif; }
+.big-speed { font-weight: 800; font-size: 2.2rem; line-height: 1.1; }
 .big-speed small { font-size: 1rem; opacity: 0.75; }
 
 .chips { display: flex; justify-content: center; gap: 0.4rem; margin-top: 0.5rem; }
@@ -196,4 +196,44 @@
 
 @container speed-chart (max-width: 350px) {
   .stIFrame { zoom: 0.48; width: 208.333%; }
+}
+
+/* ---------- Wide layout ---------- */
+[data-testid="stMainBlockContainer"] {
+  max-width: 1320px;
+  padding-left: clamp(1rem, 4vw, 3rem);
+  padding-right: clamp(1rem, 4vw, 3rem);
+}
+
+.section-break {
+  height: 1px;
+  margin: 1.2rem 0 0.4rem;
+  background: linear-gradient(90deg, transparent, rgba(128, 128, 140, 0.45), transparent);
+}
+
+/* ---------- Top-5 rankings ---------- */
+.ranking { text-align: left; }
+.ranking .tag { margin-bottom: 0.5rem; }
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.rank-row:first-of-type { border-top: 0; }
+.rank-no { width: 1.6rem; font-size: 1.3rem; font-weight: 800; color: #ffcb05; }
+.rank-row .arrow { font-size: 1rem; }
+.rank-name { flex: 1; font-weight: 700; }
+.ranking .chip.speed { font-size: 1.05rem; }
+.sprite-xs { width: 52px; height: 52px; }
+
+/* ---------- Type badges ---------- */
+.type-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.type-badge {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  color: #1d1a2b;
+  font-size: 0.9rem;
+  font-weight: 700;
 }

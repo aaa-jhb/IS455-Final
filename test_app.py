@@ -71,7 +71,7 @@ class PublicAppTests(unittest.TestCase):
         self.assertFalse(self.app.exception)
 
     def test_story_and_full_dataset(self):
-        self.assertEqual([tab.label for tab in self.app.tabs], ["The Story", "Explore", "Data", "About"])
+        self.assertEqual([tab.label for tab in self.app.tabs], ["Findings", "Explore", "Data", "About"])
         self.assertIn("When Pokémon evolve and get heavier, do they slow down?", self.hero())
         story, _, data, _ = self.app.tabs
         self.assertIn("its immediate evolution", story.markdown[0].value)

@@ -11,7 +11,7 @@ from maidr.widget.streamlit import render_maidr
 from matplotlib.figure import Figure
 from matplotlib.ticker import MultipleLocator
 
-from evolution_visuals import family_tree, stat_profile
+from evolution_visuals import TYPE_COLORS, family_tree, stat_profile
 
 
 AUTHORS = ("Haibo Jin", "Weijun Zhang", "Falcon")
@@ -31,6 +31,7 @@ PAPER = "#FBF6EC"
 INK = "#29243B"
 MUTED = "#595363"
 GRID = "#DAD1C5"
+MIN_TYPE_LINKS = 10
 
 
 def credit_chart(plot):
@@ -86,6 +87,98 @@ def fighter_card(specimen, tag, tone):
     )
 
 
+def ranking(links, ids, title, tone):
+    rows = "".join(
+        f'<div class="rank-row"><span class="rank-no">{place}</span>'
+        f'{artwork(ids[link.parent_id], link.parent_name.title(), "xs")}<span class="arrow">➜</span>'
+        f'{artwork(ids[link.child_id], link.child_name.title(), "xs")}'
+        f'<span class="rank-name">{link.parent_name.title()} → {link.child_name.title()}</span>'
+        f'<span class="chip speed">{link.speed_change:+g}</span></div>'
+        for place, link in enumerate(links.itertuples(), start=1)
+    )
+    return f'<div class="ranking matchup {tone}"><span class="tag">{title}</span>{rows}</div>'
+
+
+def quadrant_chart(pairs):
+    data = pairs.assign(
+        ratio=pairs["child_weight_kg"] / pairs["parent_weight_kg"],
+        link=pairs["parent_name"].str.title() + " → " + pairs["child_name"].str.title(),
+        outcome=pd.cut(pairs["speed_change"], [-1000, -0.5, 0.5, 1000], labels=["Slower", "Same Speed", "Faster"]),
+    )[["link", "ratio", "speed_change", "outcome", "parent_weight_kg", "child_weight_kg"]]
+    x = alt.X("ratio:Q", title="Weight after ÷ weight before (log scale)",
+              scale=alt.Scale(type="log", domain=[0.05, 20000]), axis=alt.Axis(values=[0.1, 1, 10, 100, 1000, 10000], format="~g"))
+    y = alt.Y("speed_change:Q", title="Speed change (points)", scale=alt.Scale(domain=[-50, 130]))
+    dots = alt.Chart(data).mark_circle(size=55, opacity=0.75, stroke=PAPER, strokeWidth=0.6).encode(
+        x=x, y=y,
+        color=alt.Color("outcome:N", scale=alt.Scale(domain=["Faster", "Same Speed", "Slower"],
+                                                      range=["#13A36E", "#8A8494", "#E0464E"]),
+                        legend=alt.Legend(title=None, orient="top")),
+        tooltip=[alt.Tooltip("link:N", title="Evolution"),
+                 alt.Tooltip("parent_weight_kg:Q", title="Weight before (kg)"),
+                 alt.Tooltip("child_weight_kg:Q", title="Weight after (kg)"),
+                 alt.Tooltip("speed_change:Q", title="Speed change")],
+    )
+    guides = alt.Chart(alt.Data(values=[{"ratio": 1, "speed_change": 0}]))
+    vertical = guides.mark_rule(color=MUTED, strokeDash=[4, 4]).encode(x="ratio:Q")
+    horizontal = guides.mark_rule(color=MUTED, strokeDash=[4, 4]).encode(y="speed_change:Q")
+    def note(align, values):
+        return alt.Chart(alt.Data(values=values)).mark_text(
+            fontSize=12, fontWeight="bold", color=MUTED, align=align,
+        ).encode(x="ratio:Q", y="speed_change:Q", text="text:N")
+
+    notes = note("right", [{"ratio": 9000, "speed_change": 122, "text": "Heavier & faster"},
+                           {"ratio": 9000, "speed_change": -44, "text": "Heavier & slower"}])
+    lighter = note("left", [{"ratio": 0.07, "speed_change": 122, "text": "Lighter & faster"}])
+    return (
+        alt.layer(vertical, horizontal, dots, notes, lighter)
+        .properties(height=430, background=PAPER, padding={"left": 10, "top": 10, "right": 14, "bottom": 10},
+                    title=alt.Title("Every evolution: weight change vs. Speed change", anchor="start",
+                                    color=INK, fontSize=15),
+                    description="Scatterplot of all direct evolutions by weight ratio and Speed change.")
+        .configure_axis(labelColor=INK, titleColor=MUTED, gridColor=GRID, domainColor=MUTED, tickColor=GRID)
+        .configure_legend(labelColor=INK, labelFontSize=12)
+        .configure_view(stroke=None)
+    )
+
+
+def type_summary(pokemon, pairs):
+    types = pairs.merge(pokemon[["species_id", "type_1"]], left_on="child_id", right_on="species_id")
+    summary = types.groupby("type_1")["speed_change"].agg(mean_change="mean", links="size").reset_index()
+    summary = summary.rename(columns={"type_1": "type"})
+    summary = summary.loc[summary["links"] >= MIN_TYPE_LINKS]
+    return summary.sort_values("mean_change", ascending=False).reset_index(drop=True)
+
+
+def type_chart(types):
+    data = types.assign(name=types["type"].str.title(), tint=types["type"].map(TYPE_COLORS))
+    bars = alt.Chart(data).mark_bar(cornerRadiusEnd=5, height=18).encode(
+        x=alt.X("mean_change:Q", title="Average Speed change when evolving (points)"),
+        y=alt.Y("name:N", sort="-x", title=None),
+        color=alt.Color("tint:N", scale=None, legend=None),
+        tooltip=[alt.Tooltip("name:N", title="Type"), alt.Tooltip("mean_change:Q", title="Avg change", format="+.1f"),
+                 alt.Tooltip("links:Q", title="Evolutions")],
+    )
+    labels = bars.mark_text(align="left", dx=4, color=INK, fontSize=11).encode(
+        text=alt.Text("mean_change:Q", format="+.1f"), color=alt.value(INK))
+    return (
+        alt.layer(bars, labels)
+        .properties(height=440, background=PAPER, padding={"left": 10, "top": 10, "right": 16, "bottom": 10},
+                    description="Average Speed change at evolution by the evolved form's primary type.")
+        .configure_axis(labelColor=INK, titleColor=MUTED, gridColor=GRID, domainColor=MUTED, tickColor=GRID,
+                        labelFontSize=12)
+        .configure_view(stroke=None)
+    )
+
+
+def type_badges(types):
+    badges = "".join(
+        f'<span class="type-badge" style="background:{TYPE_COLORS[row.type]}">{row.type.title()} '
+        f'<b>{row.mean_change:+.0f}</b></span>'
+        for row in types.itertuples()
+    )
+    return f'<div class="type-badges">{badges}</div>'
+
+
 def story_chart(summary):
     medians = summary["Median Speed"]
     figure = Figure(figsize=(6.0, 3.3), layout="constrained", facecolor=PAPER)
@@ -122,47 +215,81 @@ def show_story(pokemon, pairs):
         (f"{equal:,}", "heavier, same Speed", "blue"),
         (f"{slower:,}", "heavier and slower", "red"),
     ]))
-    st.header(f"{faster / len(heavier):.1%} of weight-gaining evolutions also gain Speed")
-    st.write(
-        f"We paired each Pokémon with its immediate evolution. In **{len(heavier):,} of {len(pairs):,}** "
-        f"pairs the evolved form is heavier. **{faster:,}** of those get faster, **{equal:,}** stay the same "
-        f"and only **{slower:,}** slow down."
-    )
     ids = pokemon.set_index("species_id")["id"]
     jolteon = pairs.loc[pairs["child_name"] == "jolteon"].iloc[0]
     steelix = pairs.loc[pairs["child_name"] == "steelix"].iloc[0]
-    st.html(f'<div class="matchups">{matchup_card(jolteon, ids, "The usual story")}'
-            f'{matchup_card(steelix, ids, "The exception")}</div>')
-    st.write("Try it yourself: **Explore → Evolution families**, then click **Vaporeon** in Eevee’s tree.")
+    text_col, chart_col = st.columns([5, 6], gap="large")
+    with text_col:
+        st.header(f"{faster / len(heavier):.1%} of weight-gaining evolutions also gain Speed")
+        st.write(
+            f"We paired each Pokémon with its immediate evolution. In **{len(heavier):,} of {len(pairs):,}** "
+            f"pairs the evolved form is heavier. **{faster:,}** of those get faster, **{equal:,}** stay the same "
+            f"and only **{slower:,}** slow down."
+        )
+        st.html(f'<div class="matchups">{matchup_card(jolteon, ids, "The usual story")}'
+                f'{matchup_card(steelix, ids, "The exception")}</div>')
+        st.write("Try it yourself: **Explore → Evolution families**, then click **Vaporeon** in Eevee’s tree.")
+    with chart_col:
+        st.altair_chart(quadrant_chart(pairs), width="stretch", theme=None)
+        st.caption("Each dot is one evolution. Right of the line = heavier, above = faster. Hover for names.")
+        credit_chart(quadrant_chart)
 
+    st.html('<div class="section-break"></div>')
+    st.header("Biggest glow-ups and biggest slowdowns")
+    gain_col, loss_col = st.columns(2, gap="large")
+    top = pairs.sort_values(["speed_change", "child_id"], ascending=[False, True]).head(5)
+    bottom = pairs.sort_values(["speed_change", "child_id"]).head(5)
+    gain_col.html(ranking(top, ids, "Top 5 Speed gains", "up"))
+    loss_col.html(ranking(bottom, ids, "Top 5 Speed losses", "down"))
+
+    st.html('<div class="section-break"></div>')
     summary = pokemon.groupby("band", observed=False)["speed"].agg(["size", "median", "min", "max"])
     summary.columns = ["Species", "Median Speed", "Minimum Speed", "Maximum Speed"]
     summary.index.name = "Weight band"
     medians = summary["Median Speed"]
     fastest_band = medians.idxmax()
 
-    st.header(f"Across species, the {fastest_band} group leads")
-    st.write(
-        f"Across all {len(pokemon):,} species, median Speed climbs from **{medians.iloc[0]:g}** "
-        f"to **{medians.max():g}**, then drops to **{medians.iloc[-1]:g}** past 100 kg."
-    )
-    with st.container(key="story_plot", horizontal_alignment="center"):
-        render_maidr(story_chart(summary), use_cdn=False, width=596, height="content", tab_index=0)
-    credit_chart(story_chart)
-    with st.expander("Values behind the chart"):
-        st.table(summary.reset_index().style.hide(axis="index").format({"Median Speed": "{:g}"}))
+    band_text, band_chart = st.columns([5, 6], gap="large")
+    with band_text:
+        st.header(f"Across species, the {fastest_band} group leads")
+        st.write(
+            f"Across all {len(pokemon):,} species, median Speed climbs from **{medians.iloc[0]:g}** "
+            f"to **{medians.max():g}**, then drops to **{medians.iloc[-1]:g}** past 100 kg."
+        )
+        heavy = pokemon.loc[pokemon["band"] == BANDS[-1]]
+        slow = heavy.loc[heavy["speed"].idxmin()]
+        fast = heavy.loc[heavy["speed"].idxmax()]
+        low, high = heavy["speed"].quantile([0.25, 0.75])
+        st.subheader(f"Two heavyweights, {fast.speed - slow.speed:g} Speed points apart")
+        st.write(
+            f"Among the {len(heavy)} species over 100 kg, the middle half sits between **{low:g} and {high:g}** "
+            "Speed. Weight alone doesn’t decide it."
+        )
+        st.html(f'<div class="matchups">{fighter_card(slow, "Slowest", "down")}'
+                f'{fighter_card(fast, "Fastest", "up")}</div>')
+    with band_chart:
+        with st.container(key="story_plot", horizontal_alignment="center"):
+            render_maidr(story_chart(summary), use_cdn=False, width=596, height="content", tab_index=0)
+        credit_chart(story_chart)
+        with st.expander("Values behind the chart"):
+            st.table(summary.reset_index().style.hide(axis="index").format({"Median Speed": "{:g}"}))
 
-    heavy = pokemon.loc[pokemon["band"] == BANDS[-1]]
-    slow = heavy.loc[heavy["speed"].idxmin()]
-    fast = heavy.loc[heavy["speed"].idxmax()]
-    st.header(f"Two heavyweights, {fast.speed - slow.speed:g} Speed points apart")
-    low, high = heavy["speed"].quantile([0.25, 0.75])
-    st.write(
-        f"Among the {len(heavy)} species over 100 kg, the middle half sits between **{low:g} and {high:g}** "
-        "Speed. Weight alone doesn’t decide it."
-    )
-    st.html(f'<div class="matchups">{fighter_card(slow, "Slowest", "down")}'
-            f'{fighter_card(fast, "Fastest", "up")}</div>')
+    st.html('<div class="section-break"></div>')
+    types = type_summary(pokemon, pairs)
+    type_text, type_chart_col = st.columns([5, 6], gap="large")
+    with type_text:
+        st.header(f"{types.iloc[-1].type.title()} and {types.iloc[-2].type.title()} gain the least")
+        top_type, low_type = types.iloc[0], types.iloc[-1]
+        st.write(
+            f"Grouped by the evolved form’s primary type, **{top_type.type.title()}** evolutions gain the most "
+            f"Speed on average (**{top_type.mean_change:+.1f}**), **{low_type.type.title()}** the least "
+            f"(**{low_type.mean_change:+.1f}**). Even the slowest types still speed up on average."
+        )
+        st.html(type_badges(types))
+    with type_chart_col:
+        st.altair_chart(type_chart(types), width="stretch", theme=None)
+        st.caption(f"Types with at least {MIN_TYPE_LINKS} evolutions. Bar color = type.")
+        credit_chart(type_chart)
 
 
 def comparison_chart(rows, selected, population, quartiles):
@@ -372,19 +499,21 @@ def show_family(pokemon, pairs):
     edge = by_child.loc[child_id]
     specimens = pokemon.set_index("species_id")
     parent, child = specimens.loc[edge.parent_id], specimens.loc[child_id]
-    st.subheader(choices[child_id])
-    st.html(f'<div class="duo">{artwork(parent.id, parent.identifier.title(), "sm")}'
-            f'<span class="arrow">➜</span>{artwork(child.id, child.identifier.title(), "sm")}</div>')
-    weight_col, speed_col = st.columns(2)
-    weight_col.metric("Weight · before → after", f"{edge.parent_weight_kg:g} → {edge.child_weight_kg:g} kg",
-                      f"{edge.weight_change_kg:+g} kg", delta_arrow="off", delta_color="off", border=True)
-    speed_col.metric("Base Speed · before → after", f"{edge.parent_speed:g} → {edge.child_speed:g} points",
-                     f"{edge.speed_change:+g} points", delta_arrow="off", delta_color="off", border=True)
-    st.subheader("All six base stats")
-    with st.container(horizontal_alignment="center"):
-        st.altair_chart(stat_profile(parent, child), width="content", theme=None)
-    st.caption("Before: dashed teal line. After: solid orange line. Rings every 50 points.")
-    credit_chart(stat_profile)
+    detail_col, radar_col = st.columns([5, 6], gap="large")
+    with detail_col:
+        st.subheader(choices[child_id])
+        st.html(f'<div class="duo">{artwork(parent.id, parent.identifier.title())}'
+                f'<span class="arrow">➜</span>{artwork(child.id, child.identifier.title())}</div>')
+        st.metric("Weight · before → after", f"{edge.parent_weight_kg:g} → {edge.child_weight_kg:g} kg",
+                  f"{edge.weight_change_kg:+g} kg", delta_arrow="off", delta_color="off", border=True)
+        st.metric("Base Speed · before → after", f"{edge.parent_speed:g} → {edge.child_speed:g} points",
+                  f"{edge.speed_change:+g} points", delta_arrow="off", delta_color="off", border=True)
+    with radar_col:
+        st.subheader("All six base stats")
+        with st.container(horizontal_alignment="center"):
+            st.altair_chart(stat_profile(parent, child), width="content", theme=None)
+        st.caption("Before: dashed teal line. After: solid orange line. Rings every 50 points.")
+        credit_chart(stat_profile)
     with st.expander("Six base stats as a table"):
         fields = ["hp", "attack", "defense", "special-attack", "special-defense", "speed"]
         stats = pd.DataFrame({
@@ -469,7 +598,7 @@ def show_about(pokemon, pairs):
     )
 
 
-st.set_page_config(page_title="Do heavier evolutions slow down?", page_icon="⚡", layout="centered")
+st.set_page_config(page_title="Do heavier evolutions slow down?", page_icon="⚡", layout="wide")
 st.html(APP_DIR / "style.css")
 st.html(hero())
 
@@ -480,6 +609,8 @@ if chart_source:
         "family_tree": ("The evolution family tree", family_tree),
         "stat_profile": ("The six base stats before and after evolution", stat_profile),
         "comparison_chart": ("Weight and Speed across species", comparison_chart),
+        "quadrant_chart": ("Every evolution: weight change vs. Speed change", quadrant_chart),
+        "type_chart": ("Average Speed change by type", type_chart),
     }
     if chart_source in visualizations:
         title, plot = visualizations[chart_source]
@@ -504,7 +635,7 @@ for source in (DATA_FILE, EVOLUTION_FILE):
 pokemon = pd.read_csv(DATA_FILE)
 evolution_pairs = pd.read_csv(EVOLUTION_FILE)
 pokemon["band"] = pd.cut(pokemon["weight_kg"], bins=BREAKS, labels=BANDS, right=False)
-story, explore, data, about = st.tabs(["The Story", "Explore", "Data", "About"], key="project_tabs")
+story, explore, data, about = st.tabs(["Findings", "Explore", "Data", "About"], key="project_tabs")
 with story:
     show_story(pokemon, evolution_pairs)
 with explore:
