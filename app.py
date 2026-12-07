@@ -50,7 +50,7 @@ def hero():
     authors = "".join(f'<span class="author">{escape(name)}</span>' for name in AUTHORS)
     return f"""
 <header class="hero">
-  <div class="hero-kicker">IS 455 Final Project · PokéAPI data</div>
+  <div class="hero-kicker">IS 445 Final Project · PokéAPI data</div>
   <h1 class="hero-title">When Pokémon evolve and get heavier, do they slow down?</h1>
   <p class="hero-sub">We compared every Pokémon with the species it evolves into. Mostly, they get faster.</p>
   <div class="hero-team"><span class="team-label">By</span>{authors}</div>

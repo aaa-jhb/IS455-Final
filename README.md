@@ -1,6 +1,6 @@
 # When Pokémon evolve and get heavier, do they slow down?
 
-By **Haibo Jin, Weijun Zhang, and Falcon** · IS 455 Final Project
+By **Haibo Jin, Weijun Zhang, and Falcon** · IS 445 Final Project
 
 **Live app:** https://is455-final-2cywi8gs7pxkrq6rrzr8wb.streamlit.app/
 
